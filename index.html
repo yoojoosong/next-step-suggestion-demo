@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>World Agent — Mock Demo</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg-canvas: #2a1f15;
+  --bg-canvas-2: #1a1208;
+  --bg-panel: #1c160f;
+  --bg-panel-2: #15100a;
+  --border: rgba(232, 216, 192, 0.08);
+  --border-strong: rgba(232, 216, 192, 0.18);
+  --text: #e8d8c0;
+  --text-dim: rgba(232, 216, 192, 0.55);
+  --text-faint: rgba(232, 216, 192, 0.28);
+  --gold: #c89760;
+  --gold-soft: #a07a4a;
+  --green: #5fa874;
+  --card-cream: #ede1c8;
+  --card-cream-2: #ddd0b0;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  background: var(--bg-canvas-2);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.switcher {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.switcher button {
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--text-dim);
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-family: inherit;
+  letter-spacing: 0.3px;
+  transition: all 0.18s ease;
+}
+
+.switcher button:hover:not(.active):not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.switcher button.active {
+  background: var(--gold);
+  color: #1a1208;
+  font-weight: 500;
+}
+
+.switcher button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  height: 100vh;
+  gap: 12px;
+  padding: 12px;
+  padding-top: 70px;
+}
+
+.canvas {
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(200, 151, 96, 0.08) 0%, transparent 60%),
+    linear-gradient(135deg, #2d2014 0%, #1a1208 100%);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--text-faint);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.scenario-label {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  right: 18px;
+  max-width: 540px;
+  padding: 12px 16px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+.scenario-label strong {
+  color: var(--text);
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.scenario-label code {
+  background: rgba(200, 151, 96, 0.15);
+  color: var(--gold);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  margin: 0 2px;
+}
+
+.item-detail {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -55%);
+  width: 340px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  z-index: 50;
+}
+
+.item-detail h3 {
+  font-size: 14px;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.item-portrait {
+  width: 100%;
+  aspect-ratio: 16/10;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(200, 151, 96, 0.4) 0%, transparent 70%),
+    linear-gradient(135deg, #4a3525, #2d2014);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+}
+
+.item-meta {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  line-height: 1.5;
+}
+
+.item-meta strong {
+  color: var(--text);
+  margin-right: 6px;
+}
+
+.item-divider {
+  margin: 16px 0 10px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 1px;
+}
+
+.item-divider::before,
+.item-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.item-suggestions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.item-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 11px 10px;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.item-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--gold);
+}
+
+.agent {
+  background: linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-panel-2) 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.4);
+}
+
+.agent-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), var(--gold-soft));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.agent-title {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--text);
+  letter-spacing: 2px;
+  font-weight: 500;
+}
+
+.header-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.header-icon.active {
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+
+.chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.chat::-webkit-scrollbar { width: 4px; }
+.chat::-webkit-scrollbar-thumb {
+  background: rgba(232, 216, 192, 0.1);
+  border-radius: 2px;
+}
+
+.chat-msg-user {
+  align-self: flex-end;
+  background: rgba(200, 151, 96, 0.12);
+  border: 1px solid rgba(200, 151, 96, 0.25);
+  color: var(--text);
+  padding: 8px 14px;
+  border-radius: 18px 18px 4px 18px;
+  font-size: 13px;
+  max-width: 85%;
+  line-height: 1.5;
+}
+
+.chat-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+  align-self: flex-start;
+}
+
+.chat-step-pill::before {
+  content: "●";
+  color: var(--green);
+  font-size: 10px;
+}
+
+.chat-step-pill .label {
+  color: var(--text-faint);
+}
+
+.chat-step-pill .name {
+  color: var(--text);
+}
+
+.agent-msg {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.agent-msg.thinking {
+  color: var(--text-faint);
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-msg.thinking::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+.suggest-area {
+  padding: 14px 14px 6px;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.25) 100%);
+  min-height: 158px;
+}
+
+.suggest-empty {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  padding: 8px 4px;
+}
+
+.suggest-grid {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.suggest-grid::-webkit-scrollbar { height: 4px; }
+.suggest-grid::-webkit-scrollbar-thumb {
+  background: rgba(232, 216, 192, 0.1);
+  border-radius: 2px;
+}
+
+.card {
+  flex: 0 0 100px;
+  height: 130px;
+  border-radius: 10px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+.card.structural {
+  background: linear-gradient(135deg, var(--card-cream) 0%, var(--card-cream-2) 100%);
+  color: #3a2a18;
+}
+
+.card.structural::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    45deg, transparent, transparent 8px,
+    rgba(0,0,0,0.015) 8px, rgba(0,0,0,0.015) 9px
+  );
+  pointer-events: none;
+}
+
+/* 决策选项卡:米色 outline 样式,与"启动新事"的实心卡形成视觉对比 */
+.card.structural.decision {
+  background: transparent;
+  color: var(--card-cream);
+  border: 1.5px dashed rgba(237, 225, 200, 0.45);
+  box-shadow: none;
+}
+
+.card.structural.decision::before {
+  display: none;
+}
+
+.card.structural.decision:hover {
+  background: rgba(237, 225, 200, 0.06);
+  border-color: rgba(237, 225, 200, 0.7);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+.card.structural.decision .card-icon {
+  opacity: 0.7;
+  color: var(--card-cream);
+}
+
+.card.structural.decision .card-name {
+  color: var(--card-cream);
+}
+
+.card-icon {
+  font-size: 22px;
+  opacity: 0.85;
+}
+
+.card-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  line-height: 1.3;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  align-self: flex-end;
+}
+
+.card.preview-vivid {
+  background:
+    radial-gradient(circle at 70% 30%, rgba(200, 151, 96, 0.5) 0%, transparent 50%),
+    linear-gradient(160deg, #5a3f25 0%, #2a1d10 100%);
+  color: var(--text);
+}
+
+.card.preview-blue {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(120, 150, 200, 0.4) 0%, transparent 55%),
+    linear-gradient(160deg, #2a3548 0%, #15192a 100%);
+  color: #d8e0ec;
+}
+
+.card.preview-rose {
+  background:
+    radial-gradient(circle at 70% 70%, rgba(200, 130, 150, 0.4) 0%, transparent 55%),
+    linear-gradient(160deg, #45252e 0%, #1c1014 100%);
+  color: #ecd8dc;
+}
+
+.card .preview-orb {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.refresh-flash { animation: flash 1.4s ease-out 1; }
+
+@keyframes flash {
+  0% { box-shadow: 0 0 0 0 rgba(200, 151, 96, 0); }
+  30% { box-shadow: 0 0 0 4px rgba(200, 151, 96, 0.45); }
+  100% { box-shadow: 0 0 0 0 rgba(200, 151, 96, 0); }
+}
+
+/* —— 卡片入场(stagger) —— */
+@keyframes card-enter {
+  from { opacity: 0; transform: translateY(14px) scale(0.94); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.card.card-entering {
+  animation: card-enter 0.42s cubic-bezier(0.22, 0.68, 0.34, 1.0) backwards;
+}
+
+/* —— 卡片退场 —— */
+@keyframes card-exit {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to   { opacity: 0; transform: translateY(-6px) scale(0.96); }
+}
+
+.card.card-exiting {
+  animation: card-exit 0.24s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  pointer-events: none;
+}
+
+/* —— 卡片按下反馈 —— */
+@keyframes card-press {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(0.93); box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+  100% { transform: scale(1.04) translateY(-4px); opacity: 0; }
+}
+
+.card.card-pressed {
+  animation: card-press 0.42s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.card.card-pressed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(200, 151, 96, 0.35), transparent 65%);
+  pointer-events: none;
+}
+
+/* —— Step Complete 滑入 —— */
+@keyframes pill-slide-in {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.chat-step-pill.pill-fresh {
+  animation: pill-slide-in 0.5s cubic-bezier(0.22, 0.68, 0.34, 1.0);
+}
+
+/* —— Agent 消息淡入 —— */
+@keyframes msg-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.agent-msg.msg-fresh {
+  animation: msg-fade-in 0.4s cubic-bezier(0.22, 0.68, 0.34, 1.0);
+}
+
+.chat-msg-user.msg-fresh {
+  animation: msg-fade-in 0.32s cubic-bezier(0.22, 0.68, 0.34, 1.0);
+}
+
+/* —— 派生卡 alive gradient(慢速循环,不打扰) —— */
+.card.preview-vivid,
+.card.preview-rose,
+.card.preview-blue {
+  background-size: 220% 220%;
+  animation: preview-shift 16s ease-in-out infinite;
+}
+
+@keyframes preview-shift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* 入场时仍然走 card-enter,gradient 用 secondary animation 叠加 */
+.card.preview-vivid.card-entering,
+.card.preview-rose.card-entering,
+.card.preview-blue.card-entering {
+  animation: card-enter 0.42s cubic-bezier(0.22, 0.68, 0.34, 1.0) backwards,
+             preview-shift 16s ease-in-out infinite 0.42s;
+}
+
+/* —— Minimized 模式:只剩输入框,卡片和聊天全收 —— */
+body.minimized .layout {
+  grid-template-columns: 1fr;
+}
+
+body.minimized .agent {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  width: min(400px, calc(100vw - 24px));
+  height: auto;
+  z-index: 50;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+body.minimized .agent-header {
+  padding: 8px 14px;
+}
+
+body.minimized .agent-header .agent-title,
+body.minimized .agent-header .header-icon:not(#toggle-btn) {
+  display: none;
+}
+
+body.minimized .agent-header .avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
+body.minimized .chat { display: none; }
+
+/* 决策卡需要 chat 上下文(草稿原文),最小化下隐藏 */
+body.minimized .card.decision { display: none; }
+
+/* 如果一组卡里全是决策卡(都被隐藏),整个 suggest-area 也收掉 */
+body.minimized .suggest-area:not(:has(.card:not(.decision))) {
+  display: none;
+}
+
+/* —— Toggle button 旋转效果 —— */
+#toggle-btn {
+  transition: transform 0.25s ease;
+}
+
+body.minimized #toggle-btn {
+  transform: rotate(180deg);
+}
+
+/* —— Switcher 在 minimized 下保持位置 —— */
+body.minimized .switcher {
+  z-index: 60;
+}
+
+.input-area {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.input-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  padding: 10px 14px;
+  transition: border-color 0.15s ease;
+}
+
+.input-box:focus-within {
+  border-color: var(--gold);
+}
+
+.input-box input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.input-box input::placeholder {
+  color: var(--text-faint);
+}
+
+.input-box input:disabled {
+  opacity: 0.4;
+}
+
+.input-icon {
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 4px;
+  transition: color 0.15s ease;
+  user-select: none;
+}
+
+.input-icon:hover {
+  color: var(--gold);
+}
+</style>
+</head>
+<body>
+
+<div class="switcher">
+  <button data-preset="opening">① 进入 world</button>
+  <button data-preset="open-item">② 点开 item</button>
+  <button data-preset="make-character">③ 做个女角色</button>
+  <button data-preset="ideas">④ 给我点想法</button>
+  <button data-preset="reset" style="margin-left:8px;border-left:1px solid var(--border);padding-left:14px;">↺ 重置</button>
+</div>
+
+<div class="layout">
+  <div class="canvas" id="canvas">
+    <div class="canvas-empty">（画布区域,本 demo 略）</div>
+    <div class="scenario-label" id="scenario-label">
+      <strong>Mock Demo · 关键词驱动 · 单一通道</strong>
+      右侧输入任意内容,Agent 用规则匹配回应。所有"现在能点的事"都汇总在底部建议区——任务执行中显示决策选项,任务空闲时显示启动新事的建议。
+      试试:<code>你好</code>(闲聊不刷新) / <code>做个女角色</code>(底部切成草稿决策选项) /
+      <code>做个故事</code>(底部切成梗概决策选项) / <code>给我点想法</code>(主动呼出) /
+      <code>加个反派</code>。
+    </div>
+  </div>
+
+  <div class="agent">
+    <div class="agent-header">
+      <div class="avatar">🕷</div>
+      <div class="agent-title">WORLD AGENT</div>
+      <div class="header-icon">⏱</div>
+      <div class="header-icon">+</div>
+      <div class="header-icon active">◐</div>
+      <div class="header-icon" id="toggle-btn" title="收起 / 展开">⌄</div>
+    </div>
+
+    <div class="chat" id="chat"></div>
+
+    <div class="suggest-area" id="suggest-area">
+      <div class="suggest-grid" id="suggest-grid"></div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-box">
+        <input type="text" id="input" placeholder="Describe what to create..." />
+        <div class="input-icon" title="给我点想法" id="ideas-btn">✦</div>
+        <div class="input-icon" title="发送" id="send-btn">➤</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+let conversation = []; // [{role: 'user'|'assistant', content, completedTask?, options?}]
+let currentSuggestions = [];
+let agentState = 'IDLE'; // 'IDLE' | 'DRAFT_CONFIRM' | 'SYNOPSIS_CONFIRM'
+let isWaiting = false;
+let itemDetailOpen = false;
+let altDraftCount = 0;
+let exitInProgress = null; // 卡片退场动画的 Promise(用户发送瞬间触发)
+
+// ============================================================
+//  RESPONSE TEMPLATES
+// ============================================================
+
+const RESP = {
+  opening: () => ({
+    reply: "欢迎回到「蛛网分岔之城」。\n上次你搭到了「布鲁克林裂隙站」,世界已具备最小完整度,但<strong>势力关系还没建立</strong>。\n\n接下来你可以继续:",
+    completed_task: null,
+    suggestions: [
+      {name: "补充地点", type: "structural", icon: "📍"},
+      {name: "势力图谱", type: "structural", icon: "🕸"},
+      {name: "静谧街道", type: "preview-vivid"}
+    ]
+  }),
+
+  greeting: () => ({
+    reply: "你好~需要继续上次的创作吗?",
+    completed_task: null,
+    suggestions: null  // null = 不刷新
+  }),
+
+  thanks: () => ({
+    reply: "不客气~有什么想做的接着说就好。",
+    completed_task: null,
+    suggestions: null
+  }),
+
+  draftCharacter: () => {
+    altDraftCount = 0;
+    return {
+      reply: "我先给一个起点,你看方向对不对:\n\n「林夜栖」—— 25 岁,靠盗梦谋生的赏金猎人。冷静、刀子嘴,但收留了三只流浪猫。",
+      completed_task: null,
+      suggestions: [
+        {name: "这个方向", type: "structural", icon: "✓", isDecision: true},
+        {name: "换一个", type: "structural", icon: "↻", isDecision: true},
+        {name: "调整风格", type: "structural", icon: "🎨", isDecision: true}
+      ]
+    };
+  },
+
+  altDraft: () => {
+    altDraftCount++;
+    const drafts = [
+      "换一个方向:\n\n「夏椿」—— 35 岁,前裂缝研究员,因发现真相被流放,如今在回声巷开二手书店。一开口就是冷笑。",
+      "再换一版:\n\n「星川」—— 19 岁,蛛网天穹塔的实习勘测员,白天乖乖打卡,夜里偷偷绘制裂缝地图。",
+      "再来:\n\n「七夜」—— 不知年龄,只在午夜出现的歌手。她的歌能让人想起从未发生过的事。"
+    ];
+    return {
+      reply: drafts[altDraftCount % drafts.length],
+      completed_task: null,
+      suggestions: [
+        {name: "这个方向", type: "structural", icon: "✓", isDecision: true},
+        {name: "再换一个", type: "structural", icon: "↻", isDecision: true},
+        {name: "调整风格", type: "structural", icon: "🎨", isDecision: true}
+      ]
+    };
+  },
+
+  completeCharacter: () => ({
+    reply: "「林夜栖」已加入世界——\n25 岁,靠盗梦谋生的赏金猎人,冷静、刀子嘴,但收留了三只流浪猫。\n\n接下来可以围绕她继续:",
+    completed_task: "Generate Character: 林夜栖",
+    suggestions: [
+      {name: "加个对手", type: "structural", icon: "⚔"},
+      {name: "写段过去", type: "structural", icon: "📜"},
+      {name: "人物海报", type: "preview-rose"}
+    ]
+  }),
+
+  synopsisOffer: () => ({
+    reply: "故事大概会是这样:\n\n夜半时分,城市的秩序失去一拍呼吸。林夜栖被卷入「裂缝收容计划」,她原以为是一次普通任务,直到发现要追捕的目标,正是失忆的自己。",
+    completed_task: null,
+    suggestions: [
+      {name: "写下去", type: "structural", icon: "✓", isDecision: true},
+      {name: "换个梗概", type: "structural", icon: "↻", isDecision: true},
+      {name: "改篇幅", type: "structural", icon: "📏", isDecision: true}
+    ]
+  }),
+
+  completeStory: () => ({
+    reply: "故事已写入世界:「裂缝中的镜子」第一章。\n林夜栖在追捕过程中逐渐意识到自己的双重身份,与「织影」首次正面交锋。",
+    completed_task: "Generate Story: 裂缝中的镜子 · 第一章",
+    suggestions: [
+      {name: "下一章", type: "structural", icon: "📖"},
+      {name: "做漫画版", type: "preview-vivid"},
+      {name: "续写支线", type: "structural", icon: "📜"}
+    ]
+  }),
+
+  ideas: () => ({
+    reply: "我先给几个方向,看看哪个吸引你:",
+    completed_task: null,
+    suggestions: [
+      {name: "补充地点", type: "structural", icon: "📍"},
+      {name: "扩展势力", type: "structural", icon: "🕸"},
+      {name: "静谧街道", type: "preview-vivid"},
+      {name: "雨夜追逐", type: "preview-blue"},
+      {name: "MBTI 测试", type: "preview-rose"},
+      {name: "加角色", type: "structural", icon: "👤"}
+    ]
+  }),
+
+  completePoster: () => ({
+    reply: "海报已生成:「霓虹下的蛛影」。\n冷色系夜景叠加红色蛛网投影,主体留白,适合做封面。",
+    completed_task: "Generate Poster: 霓虹下的蛛影",
+    suggestions: [
+      {name: "改个画风", type: "structural", icon: "🎨"},
+      {name: "做系列海报", type: "preview-vivid"},
+      {name: "加文案", type: "structural", icon: "✍"}
+    ]
+  }),
+
+  completeFactionMap: () => ({
+    reply: "势力图谱已建立——\n「金井集团」与「裂缝研究院」对立,「街道议会」中立但偏向民众,「蛛网猎人」是夹缝中的灰色组织。",
+    completed_task: "Build Faction Map: 蛛网分岔之城",
+    suggestions: [
+      {name: "加个新势力", type: "structural", icon: "🏛"},
+      {name: "势力冲突剧情", type: "structural", icon: "⚔"},
+      {name: "势力海报", type: "preview-vivid"}
+    ]
+  }),
+
+  completeLocation: () => ({
+    reply: "新地点已加入:「静谧街道」——\n位于城市裂缝边缘的窄巷,午夜时分会出现数十年前的霓虹幻影。",
+    completed_task: "Add Location: 静谧街道",
+    suggestions: [
+      {name: "加个NPC", type: "structural", icon: "👤"},
+      {name: "街道氛围图", type: "preview-vivid"},
+      {name: "夜行人事件", type: "structural", icon: "🌙"}
+    ]
+  }),
+
+  completeAntagonist: () => ({
+    reply: "「织影」已加入世界——\n金井集团的暗部首脑,真名未知,通讯中以蛛网符号为代号。能模拟任何人的声音。",
+    completed_task: "Generate Antagonist: 织影",
+    suggestions: [
+      {name: "对手相遇剧情", type: "structural", icon: "⚔"},
+      {name: "织影立绘", type: "preview-rose"},
+      {name: "加织影势力", type: "structural", icon: "🕸"}
+    ]
+  }),
+
+  completeRelationship: () => ({
+    reply: "关系已建立:迈尔斯 ←→ 林夜栖(默契搭档,曾共同处理一起裂缝事件)。",
+    completed_task: "Build Relationship: 迈尔斯 ↔ 林夜栖",
+    suggestions: [
+      {name: "搭档剧情", type: "structural", icon: "📜"},
+      {name: "双人海报", type: "preview-rose"},
+      {name: "加第三方", type: "structural", icon: "👥"}
+    ]
+  }),
+
+  completePast: () => ({
+    reply: "「林夜栖的过去」已写入——\n父亲是裂缝研究员,在一次实验中失踪。母亲带她逃到布鲁克林,八年后母亲也死于一次不明事故。",
+    completed_task: "Write Backstory: 林夜栖",
+    suggestions: [
+      {name: "做回忆漫画", type: "preview-rose"},
+      {name: "加父亲设定", type: "structural", icon: "👤"},
+      {name: "事件:母亲之死", type: "structural", icon: "🌙"}
+    ]
+  }),
+
+  generic: () => ({
+    reply: "(我已经记下来了。要不要我顺着这个方向接着做点什么?)",
+    completed_task: null,
+    suggestions: null
+  })
+};
+
+// ============================================================
+//  ROUTING
+// ============================================================
+
+function routeMessage(text) {
+  const t = text.trim();
+  const lc = t.toLowerCase();
+
+  // ----- 在确认状态里 -----
+  if (agentState === 'DRAFT_CONFIRM') {
+    if (/(展开成完整角色|展开|继续|这个方向|好的?|可以|ok|完善)/i.test(t)) {
+      agentState = 'IDLE';
+      return RESP.completeCharacter();
+    }
+    if (/(换一个|换|再换|不要|别的|另一个|再换一个|再换一个版本)/i.test(t)) {
+      return RESP.altDraft();
+    }
+    if (/(更冷酷|更神秘|异世界|更温柔)/i.test(t)) {
+      return {
+        reply: "好,记下方向。要展开成完整角色,还是再换一版?",
+        completed_task: null,
+        suggestions: [
+          {name: "展开成完整角色", type: "structural", icon: "✓", isDecision: true},
+          {name: "再换一个版本", type: "structural", icon: "↻", isDecision: true}
+        ]
+      };
+    }
+    if (/(调整|风格|改)/i.test(t)) {
+      return {
+        reply: "想往哪个方向调整?",
+        completed_task: null,
+        suggestions: [
+          {name: "更冷酷", type: "structural", icon: "🗡", isDecision: true},
+          {name: "更神秘", type: "structural", icon: "🌫", isDecision: true},
+          {name: "加点异世界感", type: "structural", icon: "🌌", isDecision: true}
+        ]
+      };
+    }
+    // 默认当作"调整建议"处理,回到草稿确认
+    return {
+      reply: "好,记下你的方向。要不要直接基于这个继续展开?",
+      completed_task: null,
+      suggestions: [
+        {name: "展开成完整角色", type: "structural", icon: "✓", isDecision: true},
+        {name: "再换一个版本", type: "structural", icon: "↻", isDecision: true}
+      ]
+    };
+  }
+
+  if (agentState === 'SYNOPSIS_CONFIRM') {
+    // 终态优先:短篇/中篇/长篇 直接完成
+    if (/(短篇|中篇|长篇)/i.test(t)) {
+      agentState = 'IDLE';
+      return RESP.completeStory();
+    }
+    if (/(写下去|继续|好的?|可以|ok|展开|开始写)/i.test(t)) {
+      agentState = 'IDLE';
+      return RESP.completeStory();
+    }
+    if (/(换|不要|另一个|别的|换个梗概|再换)/i.test(t)) {
+      return {
+        reply: "换一版:\n\n「织影」在城市裂缝中布下七处镜面陷阱,而每一面镜子都通往一个不同的「迈尔斯」。",
+        completed_task: null,
+        suggestions: [
+          {name: "写下去", type: "structural", icon: "✓", isDecision: true},
+          {name: "再换", type: "structural", icon: "↻", isDecision: true},
+          {name: "改篇幅", type: "structural", icon: "📏", isDecision: true}
+        ]
+      };
+    }
+    if (/(改篇幅|篇幅)/i.test(t)) {
+      return {
+        reply: "可以做成短篇(≈800 字单章)或者中篇(分 5 章逐步展开),哪个?",
+        completed_task: null,
+        suggestions: [
+          {name: "短篇", type: "structural", icon: "📄", isDecision: true},
+          {name: "中篇", type: "structural", icon: "📚", isDecision: true}
+        ]
+      };
+    }
+    agentState = 'IDLE';
+    return RESP.completeStory();
+  }
+
+  // ----- IDLE 下的关键词匹配 -----
+
+  // 闲聊 — 不刷新
+  if (/^(你好|您好|hi|hello|嗨|早|晚上好|在吗)/i.test(t)) return RESP.greeting();
+  if (/(谢谢|thanks|多谢|感谢)/i.test(t)) return RESP.thanks();
+
+  // 主动呼出
+  if (/(给我点?想法|来点?灵感|有什么.{0,3}建议|不知道.{0,3}做什么|给点方向)/i.test(t)) return RESP.ideas();
+
+  // 模糊创作 — 进入草稿确认
+  if (/(做.{0,4}女?角色|做.{0,4}人物|新角色|加.{0,3}女?角色|捏个角色)/i.test(t) &&
+      !/反派|对手|宿敌|配角|NPC/i.test(t)) {
+    agentState = 'DRAFT_CONFIRM';
+    return RESP.draftCharacter();
+  }
+
+  // 大范围创作 — 进入梗概确认
+  if (/(做.{0,4}故事|写.{0,4}故事|来.{0,3}故事|开个故事线|做剧情|写个剧情)/i.test(t)) {
+    agentState = 'SYNOPSIS_CONFIRM';
+    return RESP.synopsisOffer();
+  }
+
+  // 明确创作 — 直接执行
+  if (/(海报|插画)/i.test(t)) return RESP.completePoster();
+  if (/(势力图谱|阵营图|关系图谱)/i.test(t)) return RESP.completeFactionMap();
+  if (/(地点|场景|地图|街道)/i.test(t) && /(加|做|新|建)/i.test(t)) return RESP.completeLocation();
+  if (/(反派|对手|宿敌)/i.test(t) && /(加|做|新|建|生成)/i.test(t)) return RESP.completeAntagonist();
+  if (/(关系|搭档|cp)/i.test(t) && /(加|做|新|建|生成)/i.test(t)) return RESP.completeRelationship();
+  if (/(过去|背景|前史|童年)/i.test(t)) return RESP.completePast();
+
+  // 默认
+  return RESP.generic();
+}
+
+// ============================================================
+//  ENGINE
+// ============================================================
+
+async function takeTurn() {
+  if (isWaiting) return;
+  isWaiting = true;
+  setInputDisabled(true);
+  showThinking();
+
+  // 模拟 200~600ms 的思考延迟
+  const delay = 280 + Math.random() * 320;
+  await new Promise(r => setTimeout(r, delay));
+
+  const lastUser = [...conversation].reverse().find(m => m.role === 'user');
+  const result = lastUser ? routeMessage(lastUser.content) : RESP.opening();
+
+  hideThinking();
+
+  conversation.push({
+    role: 'assistant',
+    content: result.reply,
+    completedTask: result.completed_task || null,
+    _fresh: true
+  });
+
+  renderChat();
+
+  // 等用户发送瞬间已触发的退场动画完成,再渲染新卡
+  if (exitInProgress) await exitInProgress;
+
+  // null = 闲聊(让旧卡原样回到位置), 数组 = 真实动作(渲染新一组)
+  if (Array.isArray(result.suggestions)) {
+    currentSuggestions = result.suggestions;
+    const flash = !!result.completed_task || conversation.filter(m => m.role === 'assistant').length === 1;
+    renderSuggestions(flash);
+  } else {
+    // 闲聊:把上一组卡再请回来,无 flash
+    if (currentSuggestions && currentSuggestions.length > 0) {
+      renderSuggestions(false);
+    }
+  }
+
+  isWaiting = false;
+  setInputDisabled(false);
+  document.getElementById('input').focus();
+}
+
+// 用户发送瞬间触发卡片退场;不阻塞 caller
+let exitTimeoutId = null;
+
+function exitSuggestionsDom() {
+  const grid = document.getElementById('suggest-grid');
+  const oldCards = Array.from(grid.querySelectorAll('.card:not(.card-pressed)'));
+  if (oldCards.length === 0) {
+    exitInProgress = Promise.resolve();
+    return;
+  }
+
+  oldCards.forEach((c, i) => {
+    c.style.animationDelay = `${i * 30}ms`;
+    c.classList.add('card-exiting');
+  });
+
+  const totalDuration = 240 + oldCards.length * 30;
+  exitInProgress = new Promise(resolve => {
+    exitTimeoutId = setTimeout(() => {
+      // 清空所有 .card 元素(包括按下的,它们的 press 动画也接近结束)
+      Array.from(grid.querySelectorAll('.card')).forEach(c => c.remove());
+      exitTimeoutId = null;
+      resolve();
+    }, totalDuration);
+  });
+}
+
+function cancelPendingExit() {
+  if (exitTimeoutId) {
+    clearTimeout(exitTimeoutId);
+    exitTimeoutId = null;
+  }
+  exitInProgress = null;
+}
+
+// ============================================================
+//  RENDER
+// ============================================================
+
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+
+function renderChat() {
+  const chat = document.getElementById('chat');
+  chat.innerHTML = '';
+  conversation.forEach(m => {
+    const fresh = m._fresh === true;
+    if (m.role === 'user') {
+      const userBubble = el('div', 'chat-msg-user' + (fresh ? ' msg-fresh' : ''), escapeHtml(m.content));
+      chat.appendChild(userBubble);
+    } else {
+      if (m.completedTask) {
+        const pill = el('div', 'chat-step-pill' + (fresh ? ' pill-fresh' : ''));
+        pill.innerHTML = `<span class="label">Step Complete</span><span class="name">${escapeHtml(m.completedTask)}</span>`;
+        chat.appendChild(pill);
+      }
+      chat.appendChild(el('div', 'agent-msg' + (fresh ? ' msg-fresh' : ''), m.content.replace(/\n/g, '<br/>')));
+    }
+    // 标记动画已播放过,后续 re-render 不再播
+    if (fresh) m._fresh = false;
+  });
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showThinking() {
+  const chat = document.getElementById('chat');
+  const t = el('div', 'agent-msg thinking', 'Agent 思考中…');
+  t.id = 'thinking-indicator';
+  chat.appendChild(t);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function hideThinking() {
+  const t = document.getElementById('thinking-indicator');
+  if (t) t.remove();
+}
+
+function renderSuggestions(flash) {
+  const grid = document.getElementById('suggest-grid');
+  grid.innerHTML = '';
+
+  if (!currentSuggestions || currentSuggestions.length === 0) {
+    grid.appendChild(el('div', 'suggest-empty', '（暂无建议）'));
+    return;
+  }
+
+  currentSuggestions.forEach((s, i) => {
+    const validTypes = ['structural', 'preview-vivid', 'preview-rose', 'preview-blue'];
+    const type = validTypes.includes(s.type) ? s.type : 'structural';
+    const decisionCls = s.isDecision ? ' decision' : '';
+    const card = el('div', 'card ' + type + decisionCls + ' card-entering');
+    card.style.animationDelay = `${i * 80}ms`;
+    if (type === 'structural') {
+      card.appendChild(el('div', 'card-icon', s.icon || '✦'));
+    } else {
+      card.appendChild(el('div', 'preview-orb'));
+    }
+    card.appendChild(el('div', 'card-name', escapeHtml(s.name || '')));
+    if (flash) card.classList.add('refresh-flash');
+    card.addEventListener('click', async () => {
+      if (isWaiting || card.classList.contains('card-pressed')) return;
+      // 按下反馈 + 离场动画(360ms),期间禁止重复点击
+      card.classList.add('card-pressed');
+      await new Promise(r => setTimeout(r, 200));
+      // 决策卡:直接发送 name(让 router 在执行状态里命中)
+      // 启动新事卡:加 "做" 前缀,让 router 命中明确创作分支
+      sendUser(s.isDecision ? s.name : ('做' + s.name));
+    });
+    grid.appendChild(card);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function setInputDisabled(disabled) {
+  document.getElementById('input').disabled = disabled;
+  document.querySelectorAll('.switcher button').forEach(b => b.disabled = disabled);
+}
+
+// ============================================================
+//  ITEM DETAIL
+// ============================================================
+
+function showItemDetail() {
+  if (itemDetailOpen) return;
+  itemDetailOpen = true;
+  const detail = el('div', 'item-detail');
+  detail.id = 'item-detail';
+  detail.innerHTML = `
+    <h3>角色:迈尔斯·莫拉莱斯</h3>
+    <div class="item-portrait">🕷</div>
+    <div class="item-meta"><strong>设定:</strong>来自布鲁克林的 16 岁少年,继承蜘蛛侠衣钵</div>
+    <div class="item-meta"><strong>能力:</strong>蛛网维度感应 / 隐形 / 电击</div>
+    <div class="item-meta"><strong>关系:</strong>暂无</div>
+    <div class="item-divider">为这个角色做点什么</div>
+    <div class="item-suggestions">
+      <div class="item-chip">加个宿敌</div>
+      <div class="item-chip">人物海报</div>
+      <div class="item-chip">写段过去</div>
+      <div class="item-chip">加入小队</div>
+    </div>
+  `;
+  document.getElementById('canvas').appendChild(detail);
+  detail.querySelectorAll('.item-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const txt = chip.textContent;
+      hideItemDetail();
+      sendUser('围绕迈尔斯,' + txt);
+    });
+  });
+}
+
+function hideItemDetail() {
+  const d = document.getElementById('item-detail');
+  if (d) d.remove();
+  itemDetailOpen = false;
+}
+
+// ============================================================
+//  USER ACTIONS
+// ============================================================
+
+async function sendUser(text) {
+  if (!text || !text.trim() || isWaiting) return;
+  // 用户发送瞬间立即触发卡片退场(不等 Agent)
+  exitSuggestionsDom();
+  conversation.push({ role: 'user', content: text.trim(), _fresh: true });
+  renderChat();
+  await takeTurn();
+}
+
+async function presetAction(preset) {
+  if (isWaiting) return;
+  hideItemDetail();
+
+  if (preset === 'reset' || preset === 'opening') {
+    cancelPendingExit();
+    conversation = [];
+    currentSuggestions = [];
+    agentState = 'IDLE';
+    altDraftCount = 0;
+    document.getElementById('chat').innerHTML = '';
+    renderSuggestions(false);
+    bootOpening();
+    return;
+  }
+
+  if (preset === 'open-item') {
+    showItemDetail();
+    // 关键产品点:点开 item 时,Agent 底部建议区不刷新
+    return;
+  }
+
+  if (preset === 'make-character') {
+    await sendUser('帮我做个女角色');
+    return;
+  }
+
+  if (preset === 'ideas') {
+    await sendUser('给我点想法');
+    return;
+  }
+}
+
+async function bootOpening() {
+  isWaiting = true;
+  setInputDisabled(true);
+  showThinking();
+  await new Promise(r => setTimeout(r, 320));
+  hideThinking();
+
+  const r = RESP.opening();
+  conversation.push({
+    role: 'assistant',
+    content: r.reply,
+    completedTask: null,
+    _fresh: true
+  });
+  renderChat();
+  currentSuggestions = r.suggestions;
+  renderSuggestions(true);
+  isWaiting = false;
+  setInputDisabled(false);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+
+document.querySelectorAll('.switcher button').forEach(btn => {
+  btn.addEventListener('click', () => presetAction(btn.dataset.preset));
+});
+
+document.getElementById('toggle-btn').addEventListener('click', () => {
+  document.body.classList.toggle('minimized');
+});
+
+document.getElementById('send-btn').addEventListener('click', () => {
+  const input = document.getElementById('input');
+  const v = input.value;
+  input.value = '';
+  sendUser(v);
+});
+
+document.getElementById('input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const v = e.target.value;
+    e.target.value = '';
+    sendUser(v);
+  }
+});
+
+document.getElementById('ideas-btn').addEventListener('click', () => {
+  if (!isWaiting) sendUser('给我点想法');
+});
+
+renderSuggestions(false);
+bootOpening();
+</script>
+
+</body>
+</html>
